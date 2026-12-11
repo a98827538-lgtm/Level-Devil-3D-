@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Level Devil 3D — Third-Person Troll Obby</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #1a1025;
+      color: #fef3c7;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD */
+    .hud-top {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(15, 12, 24, 0.85);
+      color: #fef3c7;
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    .pill-btn {
+      background: rgba(15, 12, 24, 0.85);
+      color: #fef3c7;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.1s ease, background 0.15s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .pill-btn:hover {
+      background: #2e1f47;
+      transform: translateY(-1px);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Banner */
+    #banner {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 12, 24, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fde047;
+      padding: 8px 18px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 800;
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      text-align: center;
+      max-width: 90vw;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    #banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(4px);
+    }
+
+    #curse-indicator {
+      position: fixed;
+      top: 106px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #dc2626;
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      pointer-events: none;
+      z-index: 20;
+      display: none;
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.55);
+      animation: pulse 0.65s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.07); }
+    }
+
+    /* 3D D-Pad + Jump Touch Controls */
+    .touch-controls {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(2, 48px);
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: rgba(15, 12, 24, 0.78);
+      border: 2px solid rgba(251, 191, 36, 0.35);
+      color: #fef3c7;
+      font-size: 18px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background 0.1s ease;
+    }
+
+    .ctrl-btn:active, .ctrl-btn.pressed {
+      transform: scale(0.9);
+      background: rgba(230, 57, 70, 0.9);
+    }
+
+    .dpad-up { grid-column: 2; grid-row: 1; }
+    .dpad-left { grid-column: 1; grid-row: 2; }
+    .dpad-down { grid-column: 2; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+
+    .jump-btn {
+      pointer-events: auto;
+      width: 78px;
+      height: 78px;
+      border-radius: 999px;
+      background: rgba(230, 57, 70, 0.88);
+      border: 3px solid rgba(255, 255, 255, 0.4);
+      font-size: 15px;
+      letter-spacing: 0.03em;
+    }
+
+    /* Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 8, 18, 0.82);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      background: linear-gradient(160deg, #1e1633 0%, #120d1d 100%);
+      color: #fef3c7;
+      border: 2px solid #fbbf24;
+      border-radius: 24px;
+      padding: 26px 22px;
+      max-width: 450px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .card h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 900;
+      color: #fbbf24;
+    }
+
+    .card p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #d4d4d8;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+      color: #120d1d;
+      border: none;
+      padding: 13px 24px;
+      border-radius: 14px;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      width: 100%;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .lvl-tile {
+      background: #241b38;
+      border: 2px solid #3f3160;
+      color: #fef3c7;
+      border-radius: 12px;
+      padding: 12px 6px;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .lvl-tile:hover {
+      border-color: #fbbf24;
+      transform: translateY(-2px);
+    }
+
+    .lvl-tile.cleared {
+      background: #14532d;
+      border-color: #22c55e;
+      color: #dcfce7;
+    }
+
+    .lvl-tile.current {
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+    }
+
+    .lvl-tile.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: #2e2445;
+      color: #9ca3af;
+    }
+
+    .lvl-tile.locked:hover {
+      border-color: #2e2445;
+      transform: none;
+    }
+
+    .controls-hint {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    .kbd {
+      background: #2e1f47;
+      border: 1px solid #6d28d9;
+      padding: 2px 7px;
+      border-radius: 6px;
+      color: #fef3c7;
+      font-weight: 700;
+    }
+
+    @media (max-width: 600px) {
+      .pill { padding: 5px 9px; font-size: 12px; }
+      .pill-btn { padding: 5px 9px; font-size: 12px; }
+      .dpad { grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(2, 42px); }
+      .ctrl-btn { width: 42px; height: 42px; font-size: 16px; }
+      .jump-btn { width: 68px; height: 68px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Top HUD -->
+  <div class="hud-top">
+    <div class="hud-group">
+      <div class="pill" id="hud-level">Level 1 / 8</div>
+      <div class="pill" id="hud-deaths">💀 0</div>
+      <div class="pill" id="hud-timer">⏱ 0.0s</div>
+    </div>
+    <div class="hud-group">
+      <button class="pill-btn" id="btn-cam" title="Switch Camera View">🎥 3D Chase</button>
+      <button class="pill-btn" id="btn-levels" title="Select Level">☰ Levels</button>
+      <button class="pill-btn" id="btn-restart" title="Restart (R)">↻</button>
+      <button class="pill-btn" id="btn-mute" title="Toggle Sound">🔊</button>
+    </div>
+  </div>
+
+  <div id="banner"></div>
+  <div id="curse-indicator">⚠️ CONTROLS REVERSED!</div>
+
+  <!-- Touch / On-screen Controls -->
+  <div class="touch-controls">
+    <div class="dpad">
+      <button class="ctrl-btn dpad-up" id="touch-up" aria-label="Forward">▲</button>
+      <button class="ctrl-btn dpad-left" id="touch-left" aria-label="Left">◀</button>
+      <button class="ctrl-btn dpad-down" id="touch-down" aria-label="Back">▼</button>
+      <button class="ctrl-btn dpad-right" id="touch-right" aria-label="Right">▶</button>
+    </div>
+    <button class="ctrl-btn jump-btn" id="touch-jump" aria-label="Jump">JUMP</button>
+  </div>
+
+  <!-- Start Modal -->
+  <div class="overlay" id="start-overlay">
+    <div class="card">
+      <h1>😈 LEVEL DEVIL 3D</h1>
+      <p>
+        10,000 Levels wala 3D Troll Obby! Jaise-jaise level badhega, rasta lamba aur traps aur bhi khatarnak hote jayenge!
+      </p>
+      <div class="controls-hint">
+        <span><span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> / <span class="kbd">Arrows</span> Move</span>
+        <span><span class="kbd">Space</span> Jump</span>
+        <span><span class="kbd">R</span> Restart</span>
+      </div>
+      <button class="primary-btn" id="btn-start">Khelna Shuru Karein ▶</button>
+    </div>
+  </div>
+
+  <!-- Level Select Modal -->
+  <div class="overlay hidden" id="levels-overlay">
+    <div class="card">
+      <h1>Select Level (1 – 10,000)</h1>
+      <p>Ek level paar karne par agla level unlock hoga! Unlocked levels par kabhi bhi wapas ja sakte hain.</p>
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <input id="jump-level-input" type="number" min="1" max="10000" placeholder="Level # (1-10000)"
+          style="flex:1; padding:10px 12px; border-radius:10px; border:2px solid #3f3160; background:#241b38; color:#fef3c7; font-weight:700; font-size:14px; outline:none;" />
+        <button id="btn-jump-level" class="pill-btn" style="border-radius:10px; padding:10px 16px; background:#fbbf24; color:#120d1d; border:none;">Go ▶</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <button id="btn-prev-page" class="pill-btn">◀ Prev</button>
+        <span id="page-label" style="font-size:13px; font-weight:700; color:#fde047;">Levels 1 – 20</span>
+        <button id="btn-next-page" class="pill-btn">Next ▶</button>
+      </div>
+      <div class="level-grid" id="level-grid" style="grid-template-columns: repeat(5, 1fr); margin-top:8px;"></div>
+      <button class="primary-btn" id="btn-close-levels">Wapas Game Mein</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div class="overlay hidden" id="win-overlay">
+    <div class="card">
+      <h1>🏆 DEVIL CONQUERED!</h1>
+      <p id="win-stats">Aapne saare 8 3D troll levels paar kar liye!</p>
+      <button class="primary-btn" id="btn-play-again">Phir Se Khelein ↻</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // AUDIO SYNTHESIZER (Web Audio API)
+    // ==========================================
+    const AudioSys = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      playTone(freq, endFreq, dur, type = 'triangle', vol = 0.12) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur);
+      },
+      jump() { this.playTone(280, 600, 0.14, 'sine', 0.11); },
+      trap() { this.playTone(520, 170, 0.14, 'sawtooth', 0.09); },
+      bounce() { this.playTone(220, 880, 0.22, 'triangle', 0.13); },
+      die() {
+        this.playTone(320, 65, 0.28, 'sawtooth', 0.15);
+        setTimeout(() => this.playTone(160, 40, 0.22, 'square', 0.1), 60);
+      },
+      win() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, n * 1.02, 0.18, 'triangle', 0.13), i * 85);
+        });
+      }
+    };
+
+    // ==========================================
+    // PROCEDURAL 3D TEXTURES (No external files!)
+    // ==========================================
+    function makeGridTexture(bgHex, lineHex, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = lineHex;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 124, 124);
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(10, 10, 14, 14);
+      ctx.fillRect(104, 104, 14, 14);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    const texSolid = makeGridTexture('#2a2139', '#4c3b6b', '#fbbf24');
+    const texFall = makeGridTexture('#3b2838', '#f59e0b', '#ef4444');
+    const texFake = makeGridTexture('#2a2139', '#4c3b6b', '#a855f7');
+    const texMove = makeGridTexture('#1e3a5f', '#38bdf8', '#fef08a');
+    const texBounce = makeGridTexture('#065f46', '#34d399', '#fef08a');
+
+    // ==========================================
+    // 3D LEVEL DEFINITIONS (Forward along -Z!)
+    // ==========================================
+    // Player starts at (0, 2, 0) and runs forward toward negative Z!
+    // Block: { x, y, z, w, h, d, type: 'solid'|'fall'|'fake'|'moving'|'crush'|'bounce', ... }
+    // Spike: { x, y, z, w, d, h, popupZ?: triggerZ }
+    // Saw: { x, y, z, r, minX, maxX, speed }
+    // Door: { x, y, z, fleeAtZ?: number, fleeToX?: number, fleeToZ?: number }
+    const TOTAL_LEVELS = 10000;
+    const HANDCRAFTED_LEVELS = [
+
+      {
+        name: "1. Pehla Kadam (3D)",
+        hint: "Seedha aage badho... par beech wala tile dhokha dega!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -22 },
+        blocks: [
+          { x: 0, y: 0, z: -2, w: 5, h: 1, d: 7, type: 'solid' },
+          { x: 0, y: 0, z: -9, w: 4, h: 1, d: 5, type: 'fall', delay: 0.14 },
+          { x: 0, y: 0, z: -18, w: 5.5, h: 1, d: 11, type: 'solid' }
+        ],
+        spikes: [],
+        saws: []
+      },
+      {
+        name: "2. Nakli Rasta (Fake Tiles)",
+        hint: "Do raaste hain—ek asli hai, ek hawa!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -25 },
+        blocks: [
+          { x: 0, y: 0, z: -1.5, w: 5, h: 1, d: 6, type: 'solid' },
+          // Left is fake, right is solid
+          { x: -2.5, y: 0, z: -9, w: 3.2, h: 1, d: 6, type: 'fake' },
+          { x: 2.5, y: 0, z: -9, w: 3.2, h: 1, d: 6, type: 'solid' },
+          // Next split: left is solid, right falls
+          { x: -2.5, y: 0, z: -16, w: 3.2, h: 1, d: 6, type: 'solid' },
+          { x: 2.5, y: 0, z: -16, w: 3.2, h: 1, d: 6, type: 'fall', delay: 0.1 },
+          { x: 0, y: 0, z: -23, w: 6, h: 1, d: 7, type: 'solid' }
+        ],
+        spikes: [],
+        saws: []
+      },
+      {
+        name: "3. Darwaza Bhaag Gaya!",
+        hint: "Portal paas aate hi bhaag jayega!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -14, fleeAtZ: -11.0, fleeToX: 0, fleeToZ: -28 },
+        blocks: [
+          { x: 0, y: 0, z: -2, w: 5, h: 1, d: 7, type: 'solid' },
+          { x: 0, y: 0, z: -11, w: 4.5, h: 1, d: 9, type: 'solid' },
+          { x: 0, y: 0, z: -19, w: 3.2, h: 1, d: 4.5, type: 'fall', delay: 0.15 },
+          { x: 0, y: 0, z: -26, w: 5.5, h: 1, d: 7, type: 'solid' }
+        ],
+        spikes: [
+          { x: 0, y: 0.5, z: -7.5, w: 2.6, d: 1.0, h: 0.9 }
+        ],
+        saws: []
+      },
+      {
+        name: "4. Upar Se Khatra!",
+        hint: "Aasmaan se giant block girega aur neeche se kaante!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -26 },
+        blocks: [
+          { x: 0, y: 0, z: -6, w: 5, h: 1, d: 15, type: 'solid' },
+          { x: 0, y: 0, z: -21, w: 5, h: 1, d: 14, type: 'solid' },
+          // Crusher
+          { x: 0, y: 7.0, z: -9, w: 4.4, h: 2.2, d: 3.2, type: 'crush', triggerZ: -6.2, fallSpeed: 20 }
+        ],
+        spikes: [
+          { x: 0, y: 0.5, z: -19, w: 3.8, d: 1.4, h: 1.0, popupZ: -16.0 }
+        ],
+        saws: []
+      },
+      {
+        name: "5. Chakravyuh 3D",
+        hint: "Spinning sawblades aur moving bridge!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -29 },
+        blocks: [
+          { x: 0, y: 0, z: -3, w: 5.5, h: 1, d: 9, type: 'solid' },
+          { x: 0, y: 0, z: -12, w: 3.5, h: 1, d: 5, type: 'moving', minX: -3.2, maxX: 3.2, speed: 3.6 },
+          { x: 0, y: 0, z: -23, w: 6, h: 1, d: 14, type: 'solid' }
+        ],
+        spikes: [],
+        saws: [
+          { x: -2, y: 1.2, z: -5, r: 0.95, minX: -2.6, maxX: 2.6, speed: 4.5 },
+          { x: 2, y: 1.2, z: -21, r: 0.95, minX: -2.8, maxX: 2.8, speed: 5.4 }
+        ]
+      },
+      {
+        name: "6. Super Bounce Trap",
+        hint: "Green pad par kudkar upar jao—par saw se bachna!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 3.5, z: -26 },
+        blocks: [
+          { x: 0, y: 0, z: -2, w: 5, h: 1, d: 7, type: 'solid' },
+          { x: 0, y: 0, z: -8.5, w: 3.4, h: 1, d: 3.4, type: 'bounce', bounceVel: 15.5 },
+          { x: 0, y: 3.0, z: -16, w: 4.5, h: 1, d: 6.5, type: 'fall', delay: 0.18 },
+          { x: 0, y: 3.0, z: -24.5, w: 5.5, h: 1, d: 7, type: 'solid' }
+        ],
+        spikes: [
+          { x: 0, y: 3.5, z: -22.2, w: 3.2, d: 1.0, h: 0.9, popupZ: -19.5 }
+        ],
+        saws: []
+      },
+      {
+        name: "7. Devil Curse",
+        hint: "Red zone mein Left/Right aur Aage/Peeche ulta ho jayega!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -28 },
+        curseZone: { minZ: -20, maxZ: -7 },
+        blocks: [
+          { x: 0, y: 0, z: -3, w: 5, h: 1, d: 9, type: 'solid' },
+          { x: -1.5, y: 0, z: -11, w: 4, h: 1, d: 6, type: 'solid' },
+          { x: 1.5, y: 0, z: -17, w: 4, h: 1, d: 6, type: 'solid' },
+          { x: 0, y: 0, z: -25, w: 5.5, h: 1, d: 9, type: 'solid' }
+        ],
+        spikes: [
+          { x: 0, y: 0.5, z: -22.5, w: 3.2, d: 1.1, h: 0.9 }
+        ],
+        saws: []
+      },
+      {
+        name: "8. The Final 3D Troll",
+        hint: "Aakhri level! Sabhi traps ek saath!",
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door: { x: 0, y: 0.5, z: -22, fleeAtZ: -19.0, fleeToX: 0, fleeToZ: -33 },
+        blocks: [
+          { x: 0, y: 0, z: -2, w: 5, h: 1, d: 7, type: 'solid' },
+          { x: 0, y: 0, z: -8.5, w: 3.5, h: 1, d: 4.5, type: 'fall', delay: 0.14 },
+          { x: 0, y: 0, z: -14.5, w: 3.6, h: 1, d: 4.5, type: 'moving', minX: -3.0, maxX: 3.0, speed: 4.0 },
+          { x: 0, y: 0, z: -21.5, w: 5, h: 1, d: 6.5, type: 'solid' },
+          { x: 0, y: 0, z: -30.5, w: 5.5, h: 1, d: 9.5, type: 'solid' },
+          { x: 0, y: 6.8, z: -28.5, w: 4.5, h: 2.2, d: 3.0, type: 'crush', triggerZ: -26.0, fallSpeed: 21 }
+        ],
+        spikes: [
+          { x: 0, y: 0.5, z: -20.5, w: 3.5, d: 1.0, h: 0.9, popupZ: -17.5 }
+        ],
+        saws: [
+          { x: 0, y: 1.2, z: -29.5, r: 0.95, minX: -2.6, maxX: 2.6, speed: 5.5 }
+        ]
+      }
+    ];
+
+    // Seeded PRNG (Mulberry32) so every level 1..10,000 is 100% deterministic
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    const TIER_NAMES = [
+      "Twilight Trial", "Shadow Gauntlet", "Crimson Chaos",
+      "Inferno Obby", "Phantom Bridge", "Devil's Domain",
+      "Abyssal Nightmare", "Chaos Citadel", "Void Runner", "Ultimate Hell"
+    ];
+
+    const TIER_COLORS = [
+      0x1a1025, 0x220e24, 0x2a0a18, 0x101c2e, 0x1a1a2e,
+      0x240b36, 0x2b0909, 0x0f172a, 0x1c1917, 0x09090b
+    ];
+
+    function getLevel(idx) {
+      if (idx < HANDCRAFTED_LEVELS.length) {
+        return HANDCRAFTED_LEVELS[idx];
+      }
+
+      const levelNum = idx + 1;
+      const rng = mulberry32(levelNum * 2654435761 + 1337);
+      const rand = (min, max) => min + rng() * (max - min);
+      const randInt = (min, max) => Math.floor(rand(min, max + 0.999));
+
+      // Progressive difficulty factor (0.0 at level 9 -> 1.0 at level 10000)
+      const diff = Math.min(1, Math.pow((levelNum - 8) / 9992, 0.55));
+      // Progressive distance: grows from 5 segments up to 24 segments!
+      const numSegments = Math.min(24, 5 + Math.floor(Math.log2(levelNum) * 1.45) + Math.floor(levelNum / 1500));
+
+      const blocks = [];
+      const spikes = [];
+      const saws = [];
+
+      // Starting safe platform
+      blocks.push({ x: 0, y: 0, z: -1.5, w: 5.2, h: 1, d: 6.5, type: 'solid' });
+      let curX = 0;
+      let curY = 0;
+      let curZ = -4.75; // front edge of start platform
+
+      for (let s = 0; s < numSegments; s++) {
+        // Gap increases with difficulty but stays safely jumpable (max ~3.3)
+        const gap = rand(1.4 + diff * 0.7, 2.3 + diff * 1.05);
+        curZ -= gap;
+
+        // Lateral shift (X) and subtle elevation change (Y)
+        const xShift = rand(-2.2 - diff * 0.8, 2.2 + diff * 0.8);
+        curX = Math.max(-6, Math.min(6, curX + xShift));
+
+        let yStep = 0;
+        if (rng() < 0.25 + diff * 0.2) {
+          yStep = rng() < 0.5 ? rand(0.4, 1.1) : rand(-1.0, -0.3);
+        }
+        curY = Math.max(-2.5, Math.min(6, curY + yStep));
+
+        // Platform dimensions shrink gradually as difficulty increases
+        const segW = rand(Math.max(2.3, 4.4 - diff * 1.8), Math.max(3.2, 5.4 - diff * 1.7));
+        const segD = rand(Math.max(3.4, 5.5 - diff * 1.6), Math.max(4.8, 7.5 - diff * 1.5));
+        const segCenterZ = curZ - segD / 2;
+
+        // Choose segment trap archetype
+        const roll = rng();
+        if (roll < 0.22 + diff * 0.14) {
+          // Crumbling falling block
+          const delay = Math.max(0.075, 0.18 - diff * 0.095);
+          blocks.push({ x: curX, y: curY, z: segCenterZ, w: segW, h: 1, d: segD, type: 'fall', delay });
+        } else if (roll < 0.38 + diff * 0.14) {
+          // Split fake vs real path
+          const leftReal = rng() < 0.5;
+          const offset = segW * 0.65 + 0.6;
+          blocks.push({
+            x: curX - offset, y: curY, z: segCenterZ, w: segW * 0.75, h: 1, d: segD,
+            type: leftReal ? 'solid' : 'fake'
+          });
+          blocks.push({
+            x: curX + offset, y: curY, z: segCenterZ, w: segW * 0.75, h: 1, d: segD,
+            type: leftReal ? 'fake' : 'solid'
+          });
+          curX = leftReal ? curX - offset : curX + offset;
+        } else if (roll < 0.54 + diff * 0.12) {
+          // Moving platform
+          const amp = rand(2.0, 3.2 + diff * 1.2);
+          const spd = rand(2.8 + diff * 2.0, 4.2 + diff * 3.6);
+          blocks.push({
+            x: curX, y: curY, z: segCenterZ, w: Math.max(2.6, segW * 0.85), h: 1, d: Math.max(3.4, segD * 0.8),
+            type: 'moving', minX: curX - amp, maxX: curX + amp, speed: spd
+          });
+        } else if (roll < 0.64 + diff * 0.08 && s < numSegments - 1) {
+          // Bounce pad launching to higher platform
+          blocks.push({ x: curX, y: curY, z: segCenterZ, w: 3.2, h: 1, d: 3.2, type: 'bounce', bounceVel: 15.2 });
+          curY += 2.6;
+        } else {
+          // Solid block with optional spikes, saw, or crusher
+          blocks.push({ x: curX, y: curY, z: segCenterZ, w: segW, h: 1, d: segD, type: 'solid' });
+          const hazardRoll = rng();
+          if (hazardRoll < 0.42 + diff * 0.2) {
+            const isPopup = rng() < (0.45 + diff * 0.35);
+            const spk = {
+              x: curX, y: curY + 0.5, z: segCenterZ,
+              w: Math.min(segW * 0.78, 3.2), d: 1.0, h: 0.9
+            };
+            if (isPopup) spk.popupZ = segCenterZ + 2.6 - diff * 0.6;
+            spikes.push(spk);
+          } else if (hazardRoll < 0.72 + diff * 0.15) {
+            const sawSpd = rand(3.5 + diff * 2.5, 5.2 + diff * 3.5);
+            saws.push({
+              x: curX, y: curY + 1.2, z: segCenterZ,
+              r: 0.88, minX: curX - segW * 0.45, maxX: curX + segW * 0.45, speed: sawSpd
+            });
+          } else if (diff > 0.05) {
+            blocks.push({
+              x: curX, y: curY + 6.8, z: segCenterZ,
+              w: segW * 0.9, h: 2.0, d: 2.6,
+              type: 'crush', triggerZ: segCenterZ + 2.8, fallSpeed: 18 + diff * 8
+            });
+          }
+        }
+
+        curZ -= segD;
+      }
+
+      // Final goal platform
+      curZ -= 1.8;
+      const goalD = 7.5;
+      const goalCenterZ = curZ - goalD / 2;
+      blocks.push({ x: curX, y: curY, z: goalCenterZ, w: 5.8, h: 1, d: goalD, type: 'solid' });
+
+      // Fleeing door troll on some higher levels!
+      const door = { x: curX, y: curY + 0.5, z: goalCenterZ + 1.0 };
+      if (rng() < 0.25 + diff * 0.25) {
+        door.fleeAtZ = goalCenterZ + 3.2;
+        door.fleeToX = curX;
+        door.fleeToZ = goalCenterZ - 2.6;
+      }
+
+      // Optional curse zone on mid/high levels
+      let curseZone = null;
+      if (levelNum >= 15 && rng() < 0.2 + diff * 0.25) {
+        const midZ = goalCenterZ * 0.5;
+        curseZone = { minZ: midZ - 5, maxZ: midZ + 5 };
+      }
+
+      const tierIdx = Math.min(TIER_NAMES.length - 1, Math.floor((levelNum - 1) / 1000));
+      return {
+        name: `${levelNum}. ${TIER_NAMES[tierIdx]}`,
+        hint: `Duri: ${Math.abs(Math.round(goalCenterZ))}m • Difficulty ${Math.round(diff * 100)}%`,
+        themeBg: TIER_COLORS[tierIdx],
+        spawn: { x: 0, y: 1.8, z: 0 },
+        door,
+        curseZone,
+        blocks,
+        spikes,
+        saws
+      };
+    }
+
+    const DEATH_QUIPS = [
+      "Oops! Zameen gayab ho gayi!",
+      "Dhokha ho gaya bro! 😈",
+      "Nakli tile par bharosa kar liya?",
+      "Level Devil bolte!",
+      "Arre bhai bhai bhai!",
+      "Phir se try karo, is baar pakka!"
+    ];
+
+    // ==========================================
+    // THREE.JS SCENE & LIGHTING
+    // ==========================================
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a1025);
+    scene.fog = new THREE.FogExp2(0x1a1025, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 140);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const hemiLight = new THREE.HemisphereLight(0xfef08a, 0x3b0764, 0.75);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.0);
+    dirLight.position.set(10, 20, 12);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 70;
+    dirLight.shadow.camera.left = -22;
+    dirLight.shadow.camera.right = 22;
+    dirLight.shadow.camera.top = 22;
+    dirLight.shadow.camera.bottom = -22;
+    scene.add(dirLight);
+
+    // Abyss Lava Glow Plane far below
+    const abyssGeo = new THREE.PlaneGeometry(180, 180);
+    const abyssMat = new THREE.MeshBasicMaterial({ color: 0x450a0a });
+    const abyss = new THREE.Mesh(abyssGeo, abyssMat);
+    abyss.rotation.x = -Math.PI / 2;
+    abyss.position.y = -14;
+    scene.add(abyss);
+
+    // Floating decorative 3D pillars in background
+    const bgGroup = new THREE.Group();
+    const bgMat = new THREE.MeshStandardMaterial({ color: 0x2e1f47, roughness: 0.85 });
+    for (let i = 0; i < 24; i++) {
+      const h = 4 + (i % 5) * 3;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.8, h, 1.8), bgMat);
+      const side = i % 2 === 0 ? -1 : 1;
+      m.position.set(side * (10 + (i % 4) * 4), -4 + (i % 3) * 2, 4 - i * 2.5);
+      bgGroup.add(m);
+    }
+    scene.add(bgGroup);
+
+    // ==========================================
+    // GAME STATE & CHARACTER
+    // ==========================================
+    let currentLevelIdx = 0;
+    let highestUnlockedIdx = 0;
+    let clearedLevels = new Set();
+
+    function loadProgress() {
+      try {
+        const saved = localStorage.getItem('ld3d_progress');
+        if (saved) {
+          const data = JSON.parse(saved);
+          if (typeof data.highest === 'number') {
+            highestUnlockedIdx = Math.max(0, Math.min(TOTAL_LEVELS - 1, data.highest));
+          }
+          if (Array.isArray(data.cleared)) {
+            clearedLevels = new Set(data.cleared);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem('ld3d_progress', JSON.stringify({
+          highest: highestUnlockedIdx,
+          cleared: Array.from(clearedLevels)
+        }));
+      } catch (e) {}
+    }
+    loadProgress();
+    let deaths = 0;
+    let elapsedSeconds = 0;
+    let gameStarted = false;
+    let isPaused = false;
+    let isDead = false;
+    let isLevelClearing = false;
+    let deathTimer = 0;
+    let winTimer = 0;
+    let camShake = 0;
+    let camMode = 'chase'; // 'chase' | 'iso'
+    let animationFrameId = null;
+
+    const keys = { left: false, right: false, up: false, down: false, jump: false };
+    let jumpPressedThisFrame = false;
+
+    const player = {
+      x: 0, y: 2, z: 0,
+      vx: 0, vy: 0, vz: 0,
+      w: 0.72, h: 1.15, d: 0.72,
+      onGround: false,
+      coyoteTimer: 0,
+      jumpBuffer: 0,
+      walkCycle: 0,
+      mesh: null,
+      leftLeg: null,
+      rightLeg: null,
+      leftArm: null,
+      rightArm: null,
+      shadowRing: null
+    };
+
+    function createCharacter() {
+      const group = new THREE.Group();
+
+      const torsoMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.4 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.5 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.52, 0.4), torsoMat);
+      torso.position.y = 0.05;
+      torso.castShadow = true;
+      group.add(torso);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.46, 0.46), darkMat);
+      head.position.y = 0.54;
+      head.castShadow = true;
+      group.add(head);
+
+      // Eyes (facing -Z forward)
+      const eyeGeo = new THREE.BoxGeometry(0.1, 0.1, 0.06);
+      const lEye = new THREE.Mesh(eyeGeo, eyeMat);
+      lEye.position.set(-0.12, 0.56, -0.24);
+      const rEye = new THREE.Mesh(eyeGeo, eyeMat);
+      rEye.position.set(0.12, 0.56, -0.24);
+      group.add(lEye, rEye);
+
+      // Arms
+      const armGeo = new THREE.BoxGeometry(0.16, 0.42, 0.16);
+      const leftArm = new THREE.Mesh(armGeo, darkMat);
+      leftArm.position.set(-0.38, 0.04, 0);
+      leftArm.castShadow = true;
+      const rightArm = new THREE.Mesh(armGeo, darkMat);
+      rightArm.position.set(0.38, 0.04, 0);
+      rightArm.castShadow = true;
+      group.add(leftArm, rightArm);
+
+      // Legs
+      const legGeo = new THREE.BoxGeometry(0.2, 0.36, 0.22);
+      const leftLeg = new THREE.Mesh(legGeo, darkMat);
+      leftLeg.position.set(-0.15, -0.38, 0);
+      leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(legGeo, darkMat);
+      rightLeg.position.set(0.15, -0.38, 0);
+      rightLeg.castShadow = true;
+      group.add(leftLeg, rightLeg);
+
+      player.leftArm = leftArm;
+      player.rightArm = rightArm;
+      player.leftLeg = leftLeg;
+      player.rightLeg = rightLeg;
+
+      // Drop-shadow ring so player always sees exact landing spot in 3D
+      const ringGeo = new THREE.RingGeometry(0.22, 0.38, 24);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+      const shadowRing = new THREE.Mesh(ringGeo, ringMat);
+      shadowRing.rotation.x = -Math.PI / 2;
+      scene.add(shadowRing);
+      player.shadowRing = shadowRing;
+
+      return group;
+    }
+
+    player.mesh = createCharacter();
+    scene.add(player.mesh);
+
+    let levelGroup = new THREE.Group();
+    scene.add(levelGroup);
+    let activeBlocks = [];
+    let activeSpikes = [];
+    let activeSaws = [];
+    let activeDoor = null;
+    let particles = [];
+
+    const matSpike = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3, metalness: 0.3 });
+    const matSaw = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25, metalness: 0.55 });
+    const matCrush = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 });
+    const matDoorFrame = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const matDoorGlow = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xfbbf24,
+      emissiveIntensity: 0.85,
+      roughness: 0.2
+    });
+
+    // ==========================================
+    // UI HELPERS
+    // ==========================================
+    const hudLevel = document.getElementById('hud-level');
+    const hudDeaths = document.getElementById('hud-deaths');
+    const hudTimer = document.getElementById('hud-timer');
+    const banner = document.getElementById('banner');
+    const curseIndicator = document.getElementById('curse-indicator');
+    let bannerTimeout = null;
+
+    function showBanner(text, duration = 2200) {
+      banner.textContent = text;
+      banner.classList.add('show');
+      clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => banner.classList.remove('show'), duration);
+    }
+
+    function updateHUD() {
+      hudLevel.textContent = `Level ${currentLevelIdx + 1} / ${TOTAL_LEVELS.toLocaleString()}`;
+      hudDeaths.textContent = `💀 ${deaths}`;
+      hudTimer.textContent = `⏱ ${elapsedSeconds.toFixed(1)}s`;
+    }
+
+    let levelPage = 0;
+    const PAGE_SIZE = 20;
+
+    function buildLevelGrid() {
+      const grid = document.getElementById('level-grid');
+      const startIdx = levelPage * PAGE_SIZE;
+      const endIdx = Math.min(TOTAL_LEVELS, startIdx + PAGE_SIZE);
+      document.getElementById('page-label').textContent = `Levels ${startIdx + 1} – ${endIdx}`;
+      grid.innerHTML = '';
+      for (let idx = startIdx; idx < endIdx; idx++) {
+        const btn = document.createElement('button');
+        const isLocked = idx > highestUnlockedIdx;
+        btn.className = 'lvl-tile';
+        if (clearedLevels.has(idx)) btn.classList.add('cleared');
+        if (idx === currentLevelIdx) btn.classList.add('current');
+        if (isLocked) btn.classList.add('locked');
+        btn.textContent = isLocked ? `🔒 ${idx + 1}` : `${idx + 1}`;
+        btn.addEventListener('click', () => {
+          AudioSys.init();
+          if (isLocked) {
+            showBanner(`Pehle Level ${highestUnlockedIdx + 1} paar karo! 🔒`, 1800);
+            return;
+          }
+          loadLevel(idx);
+          document.getElementById('levels-overlay').classList.add('hidden');
+          isPaused = false;
+        });
+        grid.appendChild(btn);
+      }
+    }
+
+    // ==========================================
+    // LEVEL LOADER
+    // ==========================================
+    function spawnParticles(x, y, z, color, count = 18) {
+      const geo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
+      const mat = new THREE.MeshBasicMaterial({ color });
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+        const a = Math.random() * Math.PI * 2;
+        const spd = 2 + Math.random() * 6;
+        particles.push({
+          mesh,
+          vx: Math.cos(a) * spd,
+          vy: 2 + Math.random() * 5,
+          vz: Math.sin(a) * spd,
+          life: 0.45 + Math.random() * 0.25
+        });
+      }
+    }
+
+    function loadLevel(idx) {
+      currentLevelIdx = idx;
+      const lvl = getLevel(idx);
+      isDead = false;
+      isLevelClearing = false;
+      deathTimer = 0;
+      winTimer = 0;
+      camShake = 0;
+      curseIndicator.style.display = 'none';
+      const bgHex = lvl.themeBg || 0x1a1025;
+      scene.background.setHex(bgHex);
+      scene.fog.color.setHex(bgHex);
+
+      while (levelGroup.children.length > 0) {
+        levelGroup.remove(levelGroup.children[0]);
+      }
+      activeBlocks = [];
+      activeSpikes = [];
+      activeSaws = [];
+
+      player.x = lvl.spawn.x;
+      player.y = lvl.spawn.y;
+      player.z = lvl.spawn.z;
+      player.vx = 0;
+      player.vy = 0;
+      player.vz = 0;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpBuffer = 0;
+      player.mesh.visible = true;
+      player.mesh.scale.set(1, 1, 1);
+      player.mesh.rotation.y = 0;
+      player.mesh.position.set(player.x, player.y, player.z);
+
+      lvl.blocks.forEach(b => {
+        const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
+        let tex = texSolid;
+        if (b.type === 'fall') tex = texFall;
+        else if (b.type === 'fake') tex = texFake;
+        else if (b.type === 'moving') tex = texMove;
+        else if (b.type === 'bounce') tex = texBounce;
+
+        const mat = b.type === 'crush'
+          ? matCrush
+          : new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.1 });
+
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(b.x, b.y, b.z);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        levelGroup.add(mesh);
+
+        activeBlocks.push({
+          ...b,
+          origX: b.x,
+          origY: b.y,
+          mesh,
+          state: 'idle',
+          timer: 0,
+          dir: 1,
+          dx: 0
+        });
+      });
+
+      lvl.spikes.forEach(s => {
+        const group = new THREE.Group();
+        const cols = Math.max(1, Math.round(s.w / 0.65));
+        const rows = Math.max(1, Math.round(s.d / 0.65));
+        const coneR = Math.min(s.w / cols, s.d / rows) * 0.42;
+        const coneGeo = new THREE.ConeGeometry(coneR, s.h, 6);
+        for (let ix = 0; ix < cols; ix++) {
+          for (let iz = 0; iz < rows; iz++) {
+            const cone = new THREE.Mesh(coneGeo, matSpike);
+            const ox = -s.w / 2 + (ix + 0.5) * (s.w / cols);
+            const oz = -s.d / 2 + (iz + 0.5) * (s.d / rows);
+            cone.position.set(ox, s.h / 2, oz);
+            cone.castShadow = true;
+            group.add(cone);
+          }
+        }
+        const startY = s.popupZ !== undefined ? s.y - s.h - 0.15 : s.y;
+        group.position.set(s.x, startY, s.z);
+        levelGroup.add(group);
+
+        activeSpikes.push({
+          ...s,
+          currentY: startY,
+          targetY: s.y,
+          triggered: s.popupZ === undefined,
+          mesh: group
+        });
+      });
+
+      (lvl.saws || []).forEach(saw => {
+        const group = new THREE.Group();
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(saw.r, saw.r, 0.28, 18), matSaw);
+        disc.rotation.x = Math.PI / 2;
+        disc.castShadow = true;
+        group.add(disc);
+        for (let t = 0; t < 8; t++) {
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), matSaw);
+          const ang = (t / 8) * Math.PI * 2;
+          tooth.position.set(Math.cos(ang) * saw.r, Math.sin(ang) * saw.r, 0);
+          tooth.rotation.z = ang;
+          group.add(tooth);
+        }
+        group.position.set(saw.x, saw.y, saw.z);
+        levelGroup.add(group);
+        activeSaws.push({ ...saw, dir: 1, mesh: group });
+      });
+
+      // 3D Exit Portal Arch
+      const doorGroup = new THREE.Group();
+      const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 0.45), matDoorFrame);
+      leftPost.position.set(-0.85, 1.2, 0);
+      const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 0.45), matDoorFrame);
+      rightPost.position.set(0.85, 1.2, 0);
+      const topBeam = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.35, 0.45), matDoorFrame);
+      topBeam.position.set(0, 2.35, 0);
+      const portal = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.05, 0.22), matDoorGlow);
+      portal.position.set(0, 1.1, 0);
+      doorGroup.add(leftPost, rightPost, topBeam, portal);
+      doorGroup.position.set(lvl.door.x, lvl.door.y, lvl.door.z);
+      levelGroup.add(doorGroup);
+
+      activeDoor = {
+        ...lvl.door,
+        currX: lvl.door.x,
+        currZ: lvl.door.z,
+        fled: false,
+        mesh: doorGroup,
+        portal
+      };
+
+      updateHUD();
+      showBanner(`${lvl.name} — ${lvl.hint}`, 2600);
+    }
+
+    // ==========================================
+    // DEATH & WIN HANDLERS
+    // ==========================================
+    function killPlayer() {
+      if (isDead || isLevelClearing) return;
+      isDead = true;
+      deathTimer = 0.55;
+      camShake = 0.45;
+      deaths++;
+      player.mesh.visible = false;
+      player.shadowRing.visible = false;
+      AudioSys.die();
+      spawnParticles(player.x, player.y, player.z, 0xef4444, 22);
+      updateHUD();
+      showBanner(DEATH_QUIPS[Math.floor(Math.random() * DEATH_QUIPS.length)], 1400);
+    }
+
+    function winLevel() {
+      if (isDead || isLevelClearing) return;
+      isLevelClearing = true;
+      winTimer = 0.65;
+      clearedLevels.add(currentLevelIdx);
+      if (currentLevelIdx + 1 < TOTAL_LEVELS && currentLevelIdx + 1 > highestUnlockedIdx) {
+        highestUnlockedIdx = currentLevelIdx + 1;
+      }
+      saveProgress();
+      AudioSys.win();
+      spawnParticles(activeDoor.currX, activeDoor.y + 1.1, activeDoor.currZ, 0xfef08a, 26);
+      showBanner(`Level ${currentLevelIdx + 1} Clear! Level ${Math.min(TOTAL_LEVELS, currentLevelIdx + 2)} Unlocked! 🎉`, 1300);
+    }
+
+    function aabb3D(ax, ay, az, aw, ah, ad, bx, by, bz, bw, bh, bd) {
+      return (
+        Math.abs(ax - bx) < (aw + bw) / 2 &&
+        Math.abs(ay - by) < (ah + bh) / 2 &&
+        Math.abs(az - bz) < (ad + bd) / 2
+      );
+    }
+
+    // ==========================================
+    // MAIN 3D GAME LOOP
+    // ==========================================
+    let lastTime = performance.now();
+
+    function update(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+          continue;
+        }
+        p.vy -= 18 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += 6 * dt;
+        p.mesh.rotation.y += 6 * dt;
+        const sc = Math.max(0.01, p.life * 2);
+        p.mesh.scale.set(sc, sc, sc);
+      }
+
+      if (!gameStarted || isPaused) return;
+
+      elapsedSeconds += dt;
+      updateHUD();
+
+      if (isDead) {
+        deathTimer -= dt;
+        if (deathTimer <= 0) loadLevel(currentLevelIdx);
+        return;
+      }
+
+      if (isLevelClearing) {
+        winTimer -= dt;
+        player.mesh.scale.multiplyScalar(0.92);
+        if (winTimer <= 0) {
+          if (currentLevelIdx + 1 < TOTAL_LEVELS) {
+            loadLevel(currentLevelIdx + 1);
+          } else {
+            isPaused = true;
+            document.getElementById('win-stats').textContent =
+              `Aapne saare ${TOTAL_LEVELS} 3D levels ${deaths} deaths aur ${elapsedSeconds.toFixed(1)}s mein paar kiye!`;
+            document.getElementById('win-overlay').classList.remove('hidden');
+          }
+        }
+        return;
+      }
+
+      const lvl = getLevel(currentLevelIdx);
+
+      // Curse zone check
+      let reversed = false;
+      if (lvl.curseZone && player.z >= lvl.curseZone.minZ && player.z <= lvl.curseZone.maxZ) {
+        reversed = true;
+        curseIndicator.style.display = 'block';
+      } else {
+        curseIndicator.style.display = 'none';
+      const bgHex = lvl.themeBg || 0x1a1025;
+      scene.background.setHex(bgHex);
+      scene.fog.color.setHex(bgHex);
+      }
+
+      // 3D Input Vector
+      let inX = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      let inZ = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+      if (reversed) {
+        inX *= -1;
+        inZ *= -1;
+      }
+      const len = Math.hypot(inX, inZ);
+      if (len > 1) {
+        inX /= len;
+        inZ /= len;
+      }
+
+      const moveSpeed = 7.6;
+      player.vx = inX * moveSpeed;
+      player.vz = inZ * moveSpeed;
+
+      // Face movement direction & animate limbs
+      if (len > 0.05) {
+        const targetYaw = Math.atan2(-inX, -inZ);
+        let diff = targetYaw - player.mesh.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        player.mesh.rotation.y += diff * Math.min(1, 14 * dt);
+
+        player.walkCycle += dt * 14;
+        const swing = Math.sin(player.walkCycle) * 0.65;
+        player.leftLeg.rotation.x = swing;
+        player.rightLeg.rotation.x = -swing;
+        player.leftArm.rotation.x = -swing;
+        player.rightArm.rotation.x = swing;
+      } else {
+        player.leftLeg.rotation.x *= 0.8;
+        player.rightLeg.rotation.x *= 0.8;
+        player.leftArm.rotation.x *= 0.8;
+        player.rightArm.rotation.x *= 0.8;
+      }
+
+      // Jump buffering & coyote time
+      if (jumpPressedThisFrame) {
+        player.jumpBuffer = 0.12;
+        jumpPressedThisFrame = false;
+      } else {
+        player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+      }
+
+      if (player.onGround) {
+        player.coyoteTimer = 0.11;
+      } else {
+        player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+      }
+
+      if (player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+        player.vy = 11.4;
+        player.onGround = false;
+        player.coyoteTimer = 0;
+        player.jumpBuffer = 0;
+        player.mesh.scale.set(0.84, 1.22, 0.84);
+        AudioSys.jump();
+      }
+
+      player.vy -= 28 * dt;
+      player.vy = Math.max(player.vy, -22);
+
+      // Update Blocks
+      activeBlocks.forEach(b => {
+        b.dx = 0;
+        if (b.type === 'moving') {
+          const prevX = b.x;
+          b.x += b.dir * b.speed * dt;
+          if (b.x > b.maxX) { b.x = b.maxX; b.dir = -1; }
+          if (b.x < b.minX) { b.x = b.minX; b.dir = 1; }
+          b.dx = b.x - prevX;
+          b.mesh.position.x = b.x;
+        } else if (b.type === 'fall') {
+          if (b.state === 'shaking') {
+            b.timer -= dt;
+            b.mesh.position.x = b.x + (Math.random() - 0.5) * 0.16;
+            if (b.timer <= 0) {
+              b.state = 'falling';
+              AudioSys.trap();
+            }
+          } else if (b.state === 'falling') {
+            b.y -= 15 * dt;
+            b.mesh.position.y = b.y;
+            if (b.y < -16) b.state = 'gone';
+          }
+        } else if (b.type === 'crush') {
+          if (b.state === 'idle' && player.z <= b.triggerZ) {
+            b.state = 'falling';
+            AudioSys.trap();
+          } else if (b.state === 'falling') {
+            b.y -= b.fallSpeed * dt;
+            const floorStop = (b.origY - 5.2);
+            if (b.y <= floorStop) {
+              b.y = floorStop;
+              b.state = 'crushed';
+              camShake = 0.25;
+            }
+            b.mesh.position.y = b.y;
+          }
+        }
+      });
+
+      // Resolve X
+      player.x += player.vx * dt;
+      for (const b of activeBlocks) {
+        if (b.type === 'fake' || b.state === 'gone' || b.state === 'falling') continue;
+        if (aabb3D(player.x, player.y, player.z, player.w, player.h, player.d, b.x, b.y, b.z, b.w, b.h, b.d)) {
+          if (b.type === 'crush' && b.state === 'falling') { killPlayer(); return; }
+          if (player.vx > 0) player.x = b.x - b.w / 2 - player.w / 2 - 0.001;
+          else if (player.vx < 0) player.x = b.x + b.w / 2 + player.w / 2 + 0.001;
+        }
+      }
+
+      // Resolve Z
+      player.z += player.vz * dt;
+      for (const b of activeBlocks) {
+        if (b.type === 'fake' || b.state === 'gone' || b.state === 'falling') continue;
+        if (aabb3D(player.x, player.y, player.z, player.w, player.h, player.d, b.x, b.y, b.z, b.w, b.h, b.d)) {
+          if (b.type === 'crush' && b.state === 'falling') { killPlayer(); return; }
+          if (player.vz > 0) player.z = b.z - b.d / 2 - player.d / 2 - 0.001;
+          else if (player.vz < 0) player.z = b.z + b.d / 2 + player.d / 2 + 0.001;
+        }
+      }
+
+      // Resolve Y
+      player.y += player.vy * dt;
+      player.onGround = false;
+      for (const b of activeBlocks) {
+        if (b.state === 'gone' || b.state === 'falling') continue;
+        if (aabb3D(player.x, player.y, player.z, player.w, player.h, player.d, b.x, b.y, b.z, b.w, b.h, b.d)) {
+          if (b.type === 'fake') {
+            if (b.state === 'idle') {
+              b.state = 'gone';
+              b.mesh.visible = false;
+              AudioSys.trap();
+              spawnParticles(b.x, b.y, b.z, 0xa855f7, 12);
+              showBanner("Haha! Nakli tile tha! 👻", 1200);
+            }
+            continue;
+          }
+          if (b.type === 'crush' && b.state === 'falling') { killPlayer(); return; }
+          if (player.vy <= 0) {
+            player.y = b.y + b.h / 2 + player.h / 2;
+            if (b.type === 'bounce') {
+              player.vy = b.bounceVel || 15;
+              player.onGround = false;
+              player.mesh.scale.set(0.75, 1.35, 0.75);
+              AudioSys.bounce();
+            } else {
+              player.vy = 0;
+              player.onGround = true;
+              if (b.dx) player.x += b.dx;
+              if (b.type === 'fall' && b.state === 'idle') {
+                b.state = 'shaking';
+                b.timer = b.delay || 0.14;
+              }
+            }
+          } else if (player.vy > 0) {
+            player.y = b.y - b.h / 2 - player.h / 2 - 0.001;
+            player.vy = 0;
+          }
+        }
+      }
+
+      player.mesh.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, 14 * dt));
+      player.mesh.position.set(player.x, player.y, player.z);
+
+      dirLight.position.set(player.x + 10, player.y + 20, player.z + 12);
+      dirLight.target.position.set(player.x, player.y, player.z - 4);
+      dirLight.target.updateMatrixWorld();
+
+      // Update drop shadow ring under player
+      let groundY = -999;
+      for (const b of activeBlocks) {
+        if (b.type === 'fake' || b.state === 'gone' || b.state === 'falling') continue;
+        if (Math.abs(player.x - b.x) <= b.w / 2 && Math.abs(player.z - b.z) <= b.d / 2) {
+          const top = b.y + b.h / 2 + 0.02;
+          if (top <= player.y - player.h / 2 + 0.15 && top > groundY) {
+            groundY = top;
+          }
+        }
+      }
+      if (groundY > -100) {
+        player.shadowRing.visible = true;
+        player.shadowRing.position.set(player.x, groundY, player.z);
+      } else {
+        player.shadowRing.visible = false;
+      }
+
+      if (player.y < -10) {
+        killPlayer();
+        return;
+      }
+
+      // Spikes
+      for (const s of activeSpikes) {
+        if (!s.triggered && s.popupZ !== undefined && player.z <= s.popupZ) {
+          s.triggered = true;
+          AudioSys.trap();
+        }
+        if (s.triggered && s.currentY < s.targetY) {
+          s.currentY = Math.min(s.targetY, s.currentY + 12 * dt);
+          s.mesh.position.y = s.currentY;
+        }
+        if (s.triggered) {
+          if (aabb3D(player.x, player.y, player.z, player.w * 0.78, player.h * 0.85, player.d * 0.78, s.x, s.currentY + s.h * 0.45, s.z, s.w * 0.85, s.h * 0.8, s.d * 0.85)) {
+            killPlayer();
+            return;
+          }
+        }
+      }
+
+      // Saws
+      for (const saw of activeSaws) {
+        saw.x += saw.dir * saw.speed * dt;
+        if (saw.x > saw.maxX) { saw.x = saw.maxX; saw.dir = -1; }
+        if (saw.x < saw.minX) { saw.x = saw.minX; saw.dir = 1; }
+        saw.mesh.position.x = saw.x;
+        saw.mesh.rotation.z -= saw.dir * 9 * dt;
+
+        const dXY = Math.hypot(player.x - saw.x, player.y - saw.y);
+        if (dXY < saw.r + 0.32 && Math.abs(player.z - saw.z) < 0.65) {
+          killPlayer();
+          return;
+        }
+      }
+
+      // Fleeing Door
+      if (activeDoor.fleeAtZ !== undefined && !activeDoor.fled && player.z <= activeDoor.fleeAtZ) {
+        activeDoor.fled = true;
+        AudioSys.trap();
+        showBanner("Haha! Darwaza bhaag gaya! 😈", 1500);
+      }
+      if (activeDoor.fled) {
+        activeDoor.currX += (activeDoor.fleeToX - activeDoor.currX) * Math.min(1, 8 * dt);
+        activeDoor.currZ += (activeDoor.fleeToZ - activeDoor.currZ) * Math.min(1, 8 * dt);
+        activeDoor.mesh.position.set(activeDoor.currX, activeDoor.y, activeDoor.currZ);
+      }
+
+      activeDoor.portal.material.emissiveIntensity = 0.65 + Math.sin(elapsedSeconds * 5) * 0.25;
+
+      if (aabb3D(player.x, player.y, player.z, player.w, player.h, player.d, activeDoor.currX, activeDoor.y + 1.1, activeDoor.currZ, 1.4, 2.0, 1.0)) {
+        winLevel();
+      }
+
+      // Camera Follow (Third-person 3D Chase or Isometric 3D)
+      camShake = Math.max(0, camShake - dt * 1.5);
+      const sx = (Math.random() - 0.5) * camShake;
+      const sy = (Math.random() - 0.5) * camShake;
+
+      if (camMode === 'chase') {
+        const targetX = player.x * 0.75 + sx;
+        const targetY = Math.max(3.5, player.y + 4.4) + sy;
+        const targetZ = player.z + 8.5;
+        camera.position.x += (targetX - camera.position.x) * Math.min(1, 7 * dt);
+        camera.position.y += (targetY - camera.position.y) * Math.min(1, 7 * dt);
+        camera.position.z += (targetZ - camera.position.z) * Math.min(1, 7 * dt);
+        camera.lookAt(player.x * 0.65, player.y + 0.6, player.z - 4.0);
+      } else {
+        const targetX = player.x + 8.5 + sx;
+        const targetY = Math.max(5.5, player.y + 6.5) + sy;
+        const targetZ = player.z + 8.5;
+        camera.position.x += (targetX - camera.position.x) * Math.min(1, 6 * dt);
+        camera.position.y += (targetY - camera.position.y) * Math.min(1, 6 * dt);
+        camera.position.z += (targetZ - camera.position.z) * Math.min(1, 6 * dt);
+        camera.lookAt(player.x, player.y + 0.3, player.z - 2.0);
+      }
+    }
+
+    function animate(now) {
+      animationFrameId = requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      renderer.render(scene, camera);
+    }
+
+    // ==========================================
+    // INPUT & BUTTONS
+    // ==========================================
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+      AudioSys.init();
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = true;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = true;
+      if (e.key === ' ') {
+        if (!keys.jump) jumpPressedThisFrame = true;
+        keys.jump = true;
+      }
+      if (e.key === 'r' || e.key === 'R') {
+        if (gameStarted && !isPaused) loadLevel(currentLevelIdx);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') keys.up = false;
+      if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') keys.down = false;
+      if (e.key === ' ') keys.jump = false;
+    });
+
+    function bindTouchBtn(id, keyName, isJump = false) {
+      const el = document.getElementById(id);
+      const press = (e) => {
+        e.preventDefault();
+        AudioSys.init();
+        el.classList.add('pressed');
+        if (isJump && !keys.jump) jumpPressedThisFrame = true;
+        keys[keyName] = true;
+      };
+      const release = (e) => {
+        e.preventDefault();
+        el.classList.remove('pressed');
+        keys[keyName] = false;
+      };
+      el.addEventListener('touchstart', press, { passive: false });
+      el.addEventListener('touchend', release, { passive: false });
+      el.addEventListener('touchcancel', release, { passive: false });
+      el.addEventListener('mousedown', press);
+      el.addEventListener('mouseup', release);
+      el.addEventListener('mouseleave', release);
+    }
+
+    bindTouchBtn('touch-up', 'up');
+    bindTouchBtn('touch-down', 'down');
+    bindTouchBtn('touch-left', 'left');
+    bindTouchBtn('touch-right', 'right');
+    bindTouchBtn('touch-jump', 'jump', true);
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      AudioSys.init();
+      document.getElementById('start-overlay').classList.add('hidden');
+      gameStarted = true;
+      loadLevel(0);
+    });
+
+    document.getElementById('btn-cam').addEventListener('click', () => {
+      camMode = camMode === 'chase' ? 'iso' : 'chase';
+      document.getElementById('btn-cam').textContent = camMode === 'chase' ? '🎥 3D Chase' : '🎥 3D Angle';
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      AudioSys.init();
+      if (gameStarted) loadLevel(currentLevelIdx);
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      AudioSys.init();
+      AudioSys.muted = !AudioSys.muted;
+      document.getElementById('btn-mute').textContent = AudioSys.muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('btn-levels').addEventListener('click', () => {
+      AudioSys.init();
+      isPaused = true;
+      levelPage = Math.floor(currentLevelIdx / PAGE_SIZE);
+      buildLevelGrid();
+      document.getElementById('levels-overlay').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-prev-page').addEventListener('click', () => {
+      if (levelPage > 0) { levelPage--; buildLevelGrid(); }
+    });
+
+    document.getElementById('btn-next-page').addEventListener('click', () => {
+      if ((levelPage + 1) * PAGE_SIZE < TOTAL_LEVELS) { levelPage++; buildLevelGrid(); }
+    });
+
+    document.getElementById('btn-jump-level').addEventListener('click', () => {
+      const val = parseInt(document.getElementById('jump-level-input').value, 10);
+      if (!isNaN(val) && val >= 1 && val <= TOTAL_LEVELS) {
+        AudioSys.init();
+        if (val - 1 > highestUnlockedIdx) {
+          showBanner(`Level ${val} abhi locked hai! Pehle Level ${highestUnlockedIdx + 1} paar karo 🔒`, 2000);
+          return;
+        }
+        loadLevel(val - 1);
+        document.getElementById('levels-overlay').classList.add('hidden');
+        isPaused = false;
+      }
+    });
+
+    document.getElementById('btn-close-levels').addEventListener('click', () => {
+      document.getElementById('levels-overlay').classList.add('hidden');
+      isPaused = false;
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', () => {
+      AudioSys.init();
+      deaths = 0;
+      elapsedSeconds = 0;
+      clearedLevels.clear();
+      document.getElementById('win-overlay').classList.add('hidden');
+      isPaused = false;
+      loadLevel(0);
+    });
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    window.addEventListener('resize', onResize);
+
+    window.onload = () => {
+      loadLevel(0);
+      camera.position.set(0, 5.5, 9);
+      camera.lookAt(0, 1, -4);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      lastTime = performance.now();
+      animationFrameId = requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
